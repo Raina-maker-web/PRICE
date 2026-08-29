@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "updated": "2026-08-29",
+  "note": "通用模板(共享)。所有用户打开页面自动加载。维护者：编辑此文件后重新部署即生效。",
+  "presets": [
+    {
+      "id": "amazon-us-ow",
+      "name": "Amazon美站·海外仓整柜",
+      "desc": "Amazon美国站，海外仓海运整柜(1200/m³)，标准费率",
+      "data": {
+        "rate": 6.6, "comm": 15, "ad": 8.3, "promo": 1.6,
+        "refund": 9, "hand": 0.9, "other": 1, "inv": 0.47,
+        "margins": "0,5,8,10,15,20,25,30", "mode": "margin",
+        "method": "40ft_ow", "mrate": 1200, "dblPromo": false,
+        "tailMode": "knn", "tailSite": "US", "tailK": 5
+      }
+    },
+    {
+      "id": "amazon-us-fba",
+      "name": "Amazon美站·FBA整柜",
+      "desc": "Amazon美国站，FBA海运整柜(1400/m³)",
+      "data": {
+        "rate": 6.6, "comm": 15, "ad": 8.3, "promo": 1.6,
+        "refund": 9, "hand": 0.9, "other": 1, "inv": 0.47,
+        "margins": "0,5,8,10,15,20,25,30", "mode": "margin",
+        "method": "40ft_fba", "mrate": 1400, "dblPromo": false,
+        "tailMode": "knn", "tailSite": "US", "tailK": 5
+      }
+    },
+    {
+      "id": "amazon-us-air",
+      "name": "Amazon美站·空运快递",
+      "desc": "Amazon美国站，空运(85/kg)，急件补货",
+      "data": {
+        "rate": 6.6, "comm": 15, "ad": 8.3, "promo": 1.6,
+        "refund": 9, "hand": 0.9, "other": 1, "inv": 0.47,
+        "margins": "0,5,8,10,15,20,25,30", "mode": "margin",
+        "method": "air", "mrate": 85, "dblPromo": false,
+        "tailMode": "knn", "tailSite": "US", "tailK": 5
+      }
+    },
+    {
+      "id": "walmart-us-ow",
+      "name": "Walmart美站·海外仓海运",
+      "desc": "Walmart美国站，海外仓海运整柜，广告4.9%",
+      "data": {
+        "rate": 6.6, "comm": 15, "ad": 4.9, "promo": 0,
+        "refund": 9, "hand": 0.9, "other": 1, "inv": 0.47,
+        "margins": "0,5,8,10,15,20,25,30", "mode": "margin",
+        "method": "40ft_ow", "mrate": 1200, "dblPromo": false,
+        "tailMode": "knn", "tailSite": "US", "tailK": 5
+      }
+    },
+    {
+      "id": "overstock-us-ow",
+      "name": "Overstock美站·海外仓海运",
+      "desc": "Overstock美国站，佣金28%/广告5.8%",
+      "data": {
+        "rate": 6.6, "comm": 28, "ad": 5.8, "promo": 0,
+        "refund": 9, "hand": 0.9, "other": 1, "inv": 0.47,
+        "margins": "0,5,8,10,15,20,25,30", "mode": "margin",
+        "method": "40ft_ow", "mrate": 1200, "dblPromo": false,
+        "tailMode": "knn", "tailSite": "US", "tailK": 5
+      }
+    },
+    {
+      "id": "ds-air",
+      "name": "独立站·空运",
+      "desc": "独立站，0佣金/0广告/推广20%，空运",
+      "data": {
+        "rate": 6.6, "comm": 0, "ad": 0, "promo": 20,
+        "refund": 9, "hand": 0.9, "other": 1, "inv": 0.47,
+        "margins": "0,5,8,10,15,20,25,30", "mode": "margin",
+        "method": "air", "mrate": 85, "dblPromo": false,
+        "tailMode": "knn", "tailSite": "US", "tailK": 5
+      }
+    },
+    {
+      "id": "temu-ow",
+      "name": "Temu·海运整柜",
+      "desc": "Temu平台，海运整柜(费率按平台实际调整)",
+      "data": {
+        "rate": 6.6, "comm": 0, "ad": 0, "promo": 0,
+        "refund": 9, "hand": 0.9, "other": 1, "inv": 0.47,
+        "margins": "0,5,8,10,15,20,25,30", "mode": "margin",
+        "method": "40ft_ow", "mrate": 1200, "dblPromo": false,
+        "tailMode": "knn", "tailSite": "US", "tailK": 5
+      }
+    }
+  ]
+}
