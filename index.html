@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>美国尾程核价工具 · 各利润率平台售价测算</title>
+<title>美国加拿大尾程核价工具 · 各利润率平台售价测算</title>
 <style>
   :root{
     --bg:#f5f7fa; --card:#ffffff; --ink:#1f2d3d; --muted:#6b7785;
@@ -70,13 +70,26 @@
   .sidebar-fab{position:fixed;left:0;top:88px;z-index:50;background:var(--brand);color:#fff;border:none;padding:10px 8px;border-radius:0 8px 8px 0;font-size:12px;font-weight:600;box-shadow:0 2px 8px rgba(20,40,80,.18);cursor:pointer;writing-mode:vertical-rl;letter-spacing:2px}
   .sidebar-fab:hover{filter:brightness(.95)}
   @media(max-width:1080px){.layout{flex-direction:column}.sidebar{width:100%!important;position:static;max-height:none}.sidebar.collapsed{width:100%!important;height:0;padding:0!important;margin:0!important;opacity:1}.sidebar-fab{display:none!important}}
+
+  /* 双面板切换（美加 / 英欧） */
+  .tabs{display:flex;gap:8px;margin:0 0 16px;flex-wrap:wrap}
+  .tab{border:1px solid var(--line);background:#fff;color:var(--ink);padding:9px 18px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer}
+  .tab:hover{background:var(--soft)}
+  .tab.active{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .panel{display:block}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <h1>美国尾程核价工具</h1>
-  <p class="sub">输入 SKU / FBA&FBM 尾程费用(USD) / 重量 / 尺寸 / 采购成本(RMB)，一键测算各目标利润率下的平台售价。核价逻辑已对齐《利润核算表V4.5_20251219·Seller店铺核算表》。</p>
+  <h1>美国加拿大尾程核价工具</h1>
+  <p class="sub">输入 SKU / 尾程费用 / 重量 / 尺寸 / 采购成本，一键反推各目标利润率下的平台售价。顶部可在 <b>美国 + 加拿大</b>（USD 核价，美加共用）与 <b>英国 + 欧洲（德国）</b>（英镑/欧元 核价）两套规则间切换。</p>
 
+  <div class="tabs" id="panelTabs">
+    <button class="tab active" data-panel="US" onclick="switchPanel('US')">🇺🇸 美国 + 加拿大</button>
+    <button class="tab" data-panel="UKEU" onclick="switchPanel('UKEU')">🇬🇧 英国 + 欧洲（德国）</button>
+  </div>
+
+  <div id="panelUS" class="panel">
   <div class="layout">
    <aside class="sidebar" id="cfgSidebar">
     <div class="sidebar-head">
@@ -292,6 +305,143 @@ DE HOGA-W00100"></textarea>
    </main>
   </div>
   <button class="sidebar-fab" id="cfgSidebarFab" onclick="toggleCfgSidebar()" style="display:none">⚙ 展开配置</button>
+  </div><!-- /panelUS -->
+
+  <!-- ============ 英国 + 欧洲（德国）核价面板 ============ -->
+  <div id="panelUKEU" class="panel" style="display:none">
+   <div class="layout">
+    <aside class="sidebar" id="ukeuCfgSidebar">
+     <div class="sidebar-head"><span>⚙ 英欧配置（① 全局参数与费率）</span></div>
+
+     <div class="card">
+       <h2>① 区域与目标 <span class="tag">可改</span></h2>
+       <div class="grid g2">
+         <div><label>销售区域</label>
+           <select id="ue_region" onchange="ueOnRegion()">
+             <option value="UK" selected>英国 UK（英镑 £）</option>
+             <option value="DE">德国 DE（欧元 €）</option>
+           </select>
+         </div>
+         <div><label>目标利润率档位 %(逗号分隔)</label><input id="ue_margins" value="25,20"></div>
+       </div>
+       <div class="note" style="margin-top:10px">
+         公式对齐《英国、欧区活动+德国核价利润计算表》：平台售价(本地) = (尾程USD + 库存本地 + (头程+采购)RMB÷Θ) ÷ [1 − 佣金 − 广告 − 推广 − 退款 − 手续 − 其他 − VAT因子 − 目标利润率]；美元申报价 = 平台售价(本地) ÷ Γ。
+       </div>
+     </div>
+
+     <div class="card">
+       <h2>② 汇率与费率 <span class="tag">可改</span></h2>
+       <div class="grid g2">
+         <div><label>Γ：USD→本地 汇率（A1/E1）</label><input id="ue_gamma" type="number" value="0.74" step="0.01"></div>
+         <div><label>Θ：本地→RMB 汇率（D1/F1）</label><input id="ue_theta" type="number" value="9" step="0.01"></div>
+         <div><label>佣金费率 %(占售价)</label><input id="ue_comm" type="number" value="0" step="0.01"></div>
+         <div><label>广告费率 %(占售价)</label><input id="ue_ad" type="number" value="1" step="0.01"></div>
+         <div><label>推广费率 %(占售价)</label><input id="ue_promo" type="number" value="0" step="0.01"></div>
+         <div><label>退款率 %(占售价)</label><input id="ue_refund" type="number" value="6" step="0.01"></div>
+         <div><label>手续费率 %(占售价)</label><input id="ue_hand" type="number" value="0" step="0.01"></div>
+         <div><label>其他费率 %(占售价)</label><input id="ue_other" type="number" value="1.5" step="0.01"></div>
+       </div>
+       <div class="grid g2" style="margin-top:12px">
+         <div><label>VAT 税率 %(0=不含税；英20/德19)</label><input id="ue_vat" type="number" value="0" step="0.01"></div>
+         <div><label>库存系数 × 体积(m³) × 月费率</label>
+           <div class="row"><div><input id="ue_invK" type="number" value="18" step="1"></div><div style="flex:0 0 auto;padding:0 6px;color:var(--muted)">×</div><div><input id="ue_invR" type="number" value="0.2" step="0.01"></div></div>
+         </div>
+       </div>
+       <div class="grid g3" style="margin-top:12px">
+         <div><label>整柜 RMB/m³</label><input id="ue_r_whole" type="number" value="1100" step="1"></div>
+         <div><label>空运 RMB/kg</label><input id="ue_r_air" type="number" value="68" step="1"></div>
+         <div><label>快递 RMB/kg</label><input id="ue_r_express" type="number" value="73" step="1"></div>
+       </div>
+       <div class="grid g3" style="margin-top:12px">
+         <div><label>FAA整柜 RMB/m³</label><input id="ue_r_faa" type="number" value="1870" step="1"></div>
+         <div><label>空运自用 RMB/kg</label><input id="ue_r_air2" type="number" value="73" step="1"></div>
+         <div><label>散货 RMB/kg</label><input id="ue_r_lcl" type="number" value="19" step="1"></div>
+       </div>
+     </div>
+    </aside>
+
+    <main class="main">
+     <!-- 批量核价 -->
+     <div class="card">
+       <h2>批量核价 · 英欧 <span class="pill">每行：区域 SKU 尾程USD 重量 长 宽 高 采购</span></h2>
+       <div class="note">每行：<b>[区域] SKU 尾程USD 重量KG 长cm 宽cm 高cm 采购RMB</b>（区域可选 UK/DE，默认当前面板区域），空格分隔；尾程USD 留空按 0 计。梯度售价取自上方「目标利润率档位」。可上传 .csv/.xlsx，表头需含 区域/站点、SKU、尾程USD、重量、长、宽、高、采购。</div>
+       <div class="batchbar">
+         <input type="file" id="ueBatchFile" accept=".xlsx,.xls,.csv" onchange="ueOnFile(this)">
+         <button class="btn sm ghost" onclick="ueDownloadTemplate()">下载模板</button>
+         <button class="btn sm ghost" onclick="ueLoadText()">从文本框载入</button>
+         <button class="btn sm" onclick="ueRunBatch()">测算 →</button>
+         <button class="btn sm ghost" onclick="ueExport()">导出CSV</button>
+       </div>
+       <textarea id="ueBatchIn" placeholder="UK HO-XK00712 9.89 12.5 117 49 15 164&#10;UK HO-U0170 25.51 25.5 176 35.5 14.5 238.58&#10;DE HO-C0349 25.89 36 112 67 21 353"></textarea>
+       <div id="ueBatchTable" style="overflow-x:auto;margin-top:12px"></div>
+       <div id="ueBatchErr" class="err"></div>
+     </div>
+
+     <!-- 单品核价 -->
+     <div class="card">
+       <h2>② 单品核价 <span class="pill">实时计算</span></h2>
+       <div class="grid g4">
+         <div style="flex:1.4"><label>SKU（选填）</label><input id="ue_sku" value="HO-XK00712"></div>
+         <div><label>尾程 FFMF (USD)</label><input id="ue_lastmile" type="number" value="9.89" step="0.01"></div>
+         <div><label>产品重量 KG</label><input id="ue_weight" type="number" value="12.5" step="0.01"></div>
+         <div><label>采购成本 RMB</label><input id="ue_purchase" type="number" value="164" step="1"></div>
+         <div><label>长度 cm</label><input id="ue_len" type="number" value="117" step="0.1"></div>
+         <div><label>宽度 cm</label><input id="ue_wid" type="number" value="49" step="0.1"></div>
+         <div><label>高度 cm</label><input id="ue_hei" type="number" value="15" step="0.1"></div>
+         <div><label>头程运输方式</label>
+           <select id="ue_method">
+             <option value="whole" selected>40尺海运整柜（海外仓）</option>
+             <option value="faa">FAA 40尺整柜</option>
+             <option value="air">空运（双清包税）</option>
+             <option value="express">快递</option>
+             <option value="air2">空运（自用税号）</option>
+             <option value="lcl">海运散货（末程快递）</option>
+           </select>
+         </div>
+       </div>
+
+       <div class="grid g3" style="margin-top:16px">
+         <div class="card" style="margin:0;background:var(--soft)">
+           <div style="font-size:12px;color:var(--muted)">体积 / 材积 / 计费重</div>
+           <div class="breakdown" id="uePhysBox"></div>
+         </div>
+         <div class="card" style="margin:0;background:var(--soft2)">
+           <div style="font-size:12px;color:var(--muted)">头程运费 / 库存费</div>
+           <div class="breakdown" id="ueShipBox"></div>
+         </div>
+         <div class="card" style="margin:0;background:var(--soft)">
+           <div style="font-size:12px;color:var(--muted)">参考利润率成本拆解（选定价）</div>
+           <div class="row" style="margin:8px 0 4px"><div><select id="ueRefMargin"></select></div></div>
+           <div class="breakdown" id="ueCostBox"></div>
+         </div>
+       </div>
+
+       <h2 style="margin-top:18px">各目标利润率 → 平台售价</h2>
+       <div style="overflow-x:auto"><table id="ueSingleTable"></table></div>
+       <details>
+         <summary>核价逻辑校验：毛利率 / 美元申报价</summary>
+         <div class="breakdown" id="ueLegacyBox" style="margin-top:8px"></div>
+         <div class="note">毛利率 = 毛利(本地) ÷ 平台售价(本地)，对齐核价表「毛利率」列；美元申报价 = 平台售价(本地) ÷ Γ，对齐核价表「美元申报价格」列。</div>
+       </details>
+     </div>
+
+     <!-- 公式说明 -->
+     <div class="card">
+       <h2>③ 英欧核价逻辑说明（对齐《英国、欧区活动+德国核价利润计算表》）</h2>
+       <div class="note" style="margin-top:0">
+         <b>基础量：</b>体积(m³)=长×宽×高÷1e6；材积(kg)=长×宽×高÷5000；计费重=max(实重,材积)；体积(ft³)=m³×35.315。<br>
+         <b>库存费：</b>库存系数 × 体积(m³) × 月费率（默认 18 × m³ × 0.2），单位 本地货币/月。<br>
+         <b>头程运费：</b>整柜/FAA整柜按 费率×体积(m³)；空运/快递/散货按 费率×计费重(kg)。默认费率(RMB)：整柜1100、FAA整柜1870、空运68、快递73、空运自用73、散货19。<br>
+         <b>平台费率（占售价%）：</b>佣金/广告/推广/退款/手续/其他 由上方配置带出（可改）。VAT 默认 0（双清包税），如需含税可填 英20/德19。<br>
+         <b>反推平台售价（本地货币口径）：</b>售价(本地) = (尾程USD + 库存本地 + (头程RMB + 采购RMB) ÷ Θ) ÷ [1 − 佣金率 − 广告率 − 推广率 − 退款率 − 手续率 − 其他率 − VAT因子 − 目标利润率]，VAT因子 = (VAT=−1 ? 0 : VAT÷(1+VAT))。<br>
+         <b>美元申报价：</b>售价(本地) ÷ Γ（USD→本地 汇率）。<br>
+         <b>正向毛利（本地货币）：</b>毛利 = 售价 − 佣金 − 尾程 − 广告 − 推广 − 退款 − 库存 − 手续 − 其他 − 头程÷Θ − 采购÷Θ − VAT额(售价×VAT÷(1+VAT))；毛利率 = 毛利÷售价。
+       </div>
+     </div>
+    </main>
+   </div>
+  </div><!-- /panelUKEU -->
+
 </div>
 
 <script>
@@ -15955,6 +16105,257 @@ if(dbReady && $('autoFill').checked){ fillFromDB($('sku').value); } else { compu
     if(last){ const p=getPresets(); if(p[last]){ applyConfig(p[last]); $('presetMsg').textContent='已恢复上次方案「'+last+'」'; } }
   }catch(_){}
 })();
+
+/* ============ 英国 + 欧洲（德国）核价引擎 ============ */
+function ueNum(id){ const v=parseFloat(document.getElementById(id).value); return isNaN(v)?0:v; }
+const UE_DEFAULTS={
+  UK:{gamma:0.74, theta:9,   comm:0, ad:1, promo:0, refund:6, hand:0, other:1.5, vat:0, margins:'25,20', cur:'£', name:'英镑'},
+  DE:{gamma:0.85, theta:7.6, comm:0, ad:1, promo:0, refund:9, hand:0, other:2,   vat:0, margins:'37,32', cur:'€', name:'欧元'}
+};
+const UE_METHOD={whole:['ue_r_whole','m3','40尺海运整柜（海外仓）'],
+                 faa:['ue_r_faa','m3','FAA 40尺整柜'],
+                 air:['ue_r_air','kg','空运（双清包税）'],
+                 express:['ue_r_express','kg','快递'],
+                 air2:['ue_r_air2','kg','空运（自用税号）'],
+                 lcl:['ue_r_lcl','kg','海运散货（末程快递）']};
+function ueRates(){
+  const rg=document.getElementById('ue_region').value;
+  return { gamma:ueNum('ue_gamma'), theta:ueNum('ue_theta'),
+    comm:ueNum('ue_comm'), ad:ueNum('ue_ad'), promo:ueNum('ue_promo'),
+    refund:ueNum('ue_refund'), hand:ueNum('ue_hand'), other:ueNum('ue_other'),
+    vat:ueNum('ue_vat'), invK:ueNum('ue_invK'), invR:ueNum('ue_invR'),
+    region:rg, cur:UE_DEFAULTS[rg].cur, name:UE_DEFAULTS[rg].name };
+}
+function ueRatesFor(region){
+  const d=UE_DEFAULTS[region]||UE_DEFAULTS.UK;
+  return { gamma:d.gamma, theta:d.theta, comm:d.comm, ad:d.ad, promo:d.promo, refund:d.refund,
+    hand:d.hand, other:d.other, vat:d.vat, invK:18, invR:0.2, region, cur:d.cur, name:d.name };
+}
+function ueParseMargins(){
+  return document.getElementById('ue_margins').value.split(',')
+    .map(s=>s.trim()).filter(Boolean).map(Number).filter(x=>!isNaN(x)&&x>=0&&x<100);
+}
+function ueComputeItem(p, r){
+  r = r || ueRates();
+  const volM3=p.len*p.wid*p.hei/1e6;
+  const volKg=p.len*p.wid*p.hei/5000;
+  const chargeKg=Math.max(p.weight,volKg);
+  const volFt3=volM3*35.315;
+  const inv=r.invK*volM3*r.invR;
+  const m=UE_METHOD[p.method]; const rate=ueNum(m[0]); const basis=m[1];
+  const firstleg= basis==='m3'? rate*volM3 : rate*chargeKg;
+  const vatFactor=(r.vat===-1)?0:(r.vat/100)/(1+r.vat/100);
+  const S=(r.comm+r.ad+r.promo+r.refund+r.hand+r.other)/100;
+  const margins=ueParseMargins();
+  const rows=margins.map(md=>{
+    const m2=md/100;
+    const B=(1 - S - vatFactor) - m2;
+    let price=NaN, ok=true, msg='';
+    if(B<=0){ok=false;msg='费率+税+利润率≥100%';}
+    else price=(p.lastmile + inv + (firstleg+p.purchase)/r.theta)/B;
+    const usd=isFinite(price)? price/r.gamma : NaN;
+    let profit=NaN, marginChk=NaN;
+    if(isFinite(price)){
+      const vatAmt=(r.vat===-1)?0: price*(r.vat/100)/(1+r.vat/100);
+      profit=price*(1-S) - p.lastmile - inv - (firstleg+p.purchase)/r.theta - vatAmt;
+      marginChk=profit/price;
+    }
+    return {md,price,usd,profit,marginChk,ok,msg};
+  });
+  return {volM3,volKg,chargeKg,volFt3,inv,rate,basis,methodName:m[2],firstleg,rows};
+}
+function ueComputeSingle(){
+  const p={ lastmile:ueNum('ue_lastmile'), weight:ueNum('ue_weight'), purchase:ueNum('ue_purchase'),
+            len:ueNum('ue_len'), wid:ueNum('ue_wid'), hei:ueNum('ue_hei'), method:document.getElementById('ue_method').value };
+  const res=ueComputeItem(p);
+  const r=ueRates();
+  document.getElementById('uePhysBox').innerHTML=
+    row('体积 (m³)',fmt(res.volM3,4))+row('材积 (kg)',fmt(res.volKg,2))+row('计费重 (kg)',fmt(res.chargeKg,2))+row('体积 (ft³)',fmt(res.volFt3,3));
+  document.getElementById('ueShipBox').innerHTML=
+    row('头程方式',res.methodName)+row('头程单价',fmt(res.rate,0)+' RMB')+row('头程运费',fmt(res.firstleg,1)+' RMB')+row('库存费/月',fmt(res.inv,2)+' '+r.cur);
+  let html='<thead><tr><th>目标利润率</th><th>平台售价('+r.cur+')</th><th>美元申报价</th><th>毛利('+r.cur+')</th><th>毛利率校验</th><th>状态</th></tr></thead><tbody>';
+  res.rows.forEach(it=>{
+    const cls=it.ok?'pos':'neg';
+    html+=`<tr><td>${it.md}%</td><td class="${it.ok?'big':''}">${fmt(it.price)}</td>`+
+      `<td>${isFinite(it.usd)?fmt(it.usd):'—'}</td>`+
+      `<td>${isFinite(it.profit)?fmt(it.profit):'—'}</td>`+
+      `<td>${isFinite(it.marginChk)?fmt(it.marginChk*100,2)+'%':'—'}</td>`+
+      `<td class="${cls}">${it.ok?'正常':it.msg}</td></tr>`;
+  });
+  html+='</tbody>';
+  document.getElementById('ueSingleTable').innerHTML=html;
+  const sel=document.getElementById('ueRefMargin');
+  sel.innerHTML=res.rows.map((it,i)=>`<option value="${i}">${it.md}%</option>`).join('');
+  function renderCost(){
+    const i=parseInt(sel.value)||0; const it=res.rows[i];
+    if(!it||!it.ok){document.getElementById('ueCostBox').innerHTML='<span class="err">该利润率下无可行售价</span>';return;}
+    const r=ueRates(); const price=it.price;
+    const comm=r.comm/100*price, ad=r.ad/100*price, promo=r.promo/100*price,
+          rf=r.refund/100*price, hd=r.hand/100*price, ot=r.other/100*price;
+    const vatAmt=(r.vat===-1)?0:price*(r.vat/100)/(1+r.vat/100);
+    const flLocal=res.firstleg/r.theta, purLocal=p.purchase/r.theta;
+    document.getElementById('ueCostBox').innerHTML=
+      row('平台售价('+r.cur+')',fmt(price)+' '+r.cur,'hi')+
+      row('佣金 '+r.comm+'%',fmt(comm))+
+      row('尾程 FFMF (USD)',fmt(p.lastmile))+
+      row('广告 '+r.ad+'%',fmt(ad))+
+      row('推广 '+r.promo+'%',fmt(promo))+
+      row('退款 '+r.refund+'%',fmt(rf))+
+      row('库存费',fmt(res.inv))+
+      row('手续费 '+r.hand+'%',fmt(hd))+
+      row('其他 '+r.other+'%',fmt(ot))+
+      row('头程÷Θ',fmt(flLocal))+
+      row('采购÷Θ',fmt(purLocal))+
+      (r.vat>-1?row('VAT额',fmt(vatAmt)):'')+
+      row('──── 毛利('+r.cur+')',fmt(it.profit,2),'pos')+
+      row('毛利率',fmt(it.marginChk*100,2)+'%','pos')+
+      row('美元申报价',isFinite(it.usd)?fmt(it.usd)+' USD':'—','pos');
+  }
+  sel.onchange=renderCost; renderCost();
+  document.getElementById('ueLegacyBox').innerHTML=
+    row('参考利润率',res.rows.length?res.rows[0].md+'%':'—')+
+    row('毛利('+r.cur+')',(res.rows[0]&&isFinite(res.rows[0].profit))?fmt(res.rows[0].profit,2):'—')+
+    row('毛利率(校验)',(res.rows[0]&&isFinite(res.rows[0].marginChk))?fmt(res.rows[0].marginChk*100,2)+'%':'—')+
+    row('美元申报价',(res.rows[0]&&isFinite(res.rows[0].usd))?fmt(res.rows[0].usd,2)+' USD':'—','hi')+
+    row('说明','VAT因子='+(r.vat===-1?'0':fmt((r.vat/100)/(1+r.vat/100),4))+'; 毛利率=毛利÷平台售价');
+}
+function ueOnRegion(){
+  const d=UE_DEFAULTS[document.getElementById('ue_region').value];
+  document.getElementById('ue_gamma').value=d.gamma;
+  document.getElementById('ue_theta').value=d.theta;
+  document.getElementById('ue_comm').value=d.comm;
+  document.getElementById('ue_ad').value=d.ad;
+  document.getElementById('ue_promo').value=d.promo;
+  document.getElementById('ue_refund').value=d.refund;
+  document.getElementById('ue_hand').value=d.hand;
+  document.getElementById('ue_other').value=d.other;
+  document.getElementById('ue_vat').value=d.vat;
+  document.getElementById('ue_margins').value=d.margins;
+  ueComputeSingle();
+}
+function switchPanel(which){
+  document.getElementById('panelUS').style.display = (which==='US')?'':'none';
+  document.getElementById('panelUKEU').style.display = (which==='UKEU')?'':'none';
+  document.querySelectorAll('#panelTabs .tab').forEach(b=>{
+    b.classList.toggle('active', b.getAttribute('data-panel')===which);
+  });
+  if(which==='UKEU') ueComputeSingle();
+}
+function ueBind(){
+  ['ue_margins','ue_gamma','ue_theta','ue_comm','ue_ad','ue_promo','ue_refund','ue_hand','ue_other','ue_vat','ue_invK','ue_invR',
+   'ue_r_whole','ue_r_faa','ue_r_air','ue_r_express','ue_r_air2','ue_r_lcl',
+   'ue_sku','ue_lastmile','ue_weight','ue_purchase','ue_len','ue_wid','ue_hei','ue_method'].forEach(id=>{
+    const el=document.getElementById(id); if(!el) return;
+    el.addEventListener('input',ueComputeSingle); el.addEventListener('change',ueComputeSingle);
+  });
+  ueOnRegion();
+  switchPanel('US');
+}
+/* 批量 */
+let ueBatchRows=[];
+function ueParseLine(line){
+  const toks=line.trim().split(/\s+/).filter(Boolean);
+  if(!toks.length) return null;
+  let region=document.getElementById('ue_region').value, rest=toks;
+  if(toks[0]==='UK'||toks[0]==='DE'){ region=toks[0]; rest=toks.slice(1); }
+  if(rest.length<7) return {err:true};
+  return {region, sku:rest[0], tail:rest[1]===''?0:(+rest[1]||0),
+          weight:+rest[2]||0, len:+rest[3]||0, wid:+rest[4]||0, hei:+rest[5]||0, purchase:+rest[6]||0};
+}
+function ueRunBatch(){
+  document.getElementById('ueBatchErr').textContent='';
+  const text=document.getElementById('ueBatchIn').value;
+  const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  if(!lines.length){ document.getElementById('ueBatchErr').textContent='请粘贴 区域 SKU 尾程 重量 长 宽 高 采购'; return; }
+  const margins=ueParseMargins();
+  ueBatchRows=[]; let errs=0;
+  lines.forEach(line=>{
+    const p=ueParseLine(line);
+    if(!p||p.err){ errs++; return; }
+    const r=ueRatesFor(p.region);
+    const res=ueComputeItem({lastmile:p.tail,weight:p.weight,purchase:p.purchase,len:p.len,wid:p.wid,hei:p.hei,method:document.getElementById('ue_method').value}, r);
+    ueBatchRows.push({region:p.region,cur:r.cur,sku:p.sku,tail:p.tail,weight:p.weight,volM3:res.volM3,firstleg:res.firstleg,
+                      margins:margins.map(md=>{ const row=res.rows.find(x=>x.md===md); return row?row.price:null; })});
+  });
+  if(errs) document.getElementById('ueBatchErr').textContent='⚠ '+errs+' 行格式错误（需 区域 SKU 尾程 重量 长 宽 高 采购）';
+  ueRenderBatch(margins);
+}
+function ueRenderBatch(margins){
+  const t=document.getElementById('ueBatchTable');
+  if(!ueBatchRows.length){ t.innerHTML='<div class="empty">粘贴数据后点「测算」</div>'; return; }
+  let html='<table><thead><tr><th>区域</th><th>SKU</th><th class="num">尾程USD</th><th class="num">重量KG</th><th class="num">体积m³</th><th class="num">头程RMB</th>';
+  margins.forEach(m=>html+='<th class="num">'+m+'%售价(本地)</th>');
+  html+='</tr></thead><tbody>';
+  ueBatchRows.forEach(r=>{
+    html+='<tr><td>'+r.region+'</td><td>'+r.sku+'</td><td class="num">'+fmt(r.tail)+'</td><td class="num">'+fmt(r.weight)+'</td><td class="num">'+fmt(r.volM3,4)+'</td><td class="num">'+fmt(r.firstleg,1)+'</td>';
+    r.margins.forEach(pp=>html+='<td class="num">'+(pp==null?'—':fmt(pp))+'</td>');
+    html+='</tr>';
+  });
+  html+='</tbody></table>';
+  t.innerHTML=html;
+}
+function ueExport(){
+  if(!ueBatchRows.length) ueRunBatch();
+  if(!ueBatchRows.length){ document.getElementById('ueBatchErr').textContent='无可导出数据'; return; }
+  const margins=ueParseMargins();
+  const head=['区域','SKU','尾程USD','重量KG','体积m3','头程RMB'].concat(margins.map(m=>m+'%售价(本地)'));
+  const body=ueBatchRows.map(r=>[r.region,r.sku,r.tail,r.weight,r.volM3.toFixed(4),r.firstleg.toFixed(1)].concat(r.margins.map(pp=>pp==null?'':pp.toFixed(2))));
+  const csv=['\ufeff'+head.join(',')].concat(body.map(r=>r.join(','))).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='英欧批量核价_'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
+}
+function ueDownloadTemplate(){
+  const head=['区域','SKU','尾程USD','重量KG','长cm','宽cm','高cm','采购RMB'];
+  const rows=[['UK','HO-XK00712','9.89','12.5','117','49','15','164'],
+              ['UK','HO-U0170','25.51','25.5','176','35.5','14.5','238.58'],
+              ['DE','HO-C0349','25.89','36','112','67','21','353']];
+  const csv=['\ufeff'+head.join(',')].concat(rows.map(r=>r.join(','))).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='英欧批量核价模板.csv'; a.click();
+}
+function ueLoadText(){ ueRunBatch(); }
+function ueOnFile(input){
+  const f=input.files[0]; if(!f) return; const name=f.name.toLowerCase();
+  const reader=new FileReader();
+  if(name.endsWith('.csv')){ reader.onload=e=>ueIngest(csvToMatrix(e.target.result)); reader.readAsText(f,'utf-8'); }
+  else { reader.onload=e=>{ const buf=e.target.result; const bytes=new Uint8Array(buf);
+    const head4=String.fromCharCode(bytes[0]||0,bytes[1]||0,bytes[2]||0,bytes[3]||0);
+    if(head4!=='PK\u0003\u0004'){ document.getElementById('ueBatchErr').textContent='⚠ 非标准Excel（PK头），请改用.csv或另存为普通xlsx'; return; }
+    try{ const wb=XLSX.read(new Uint8Array(buf),{type:'array'}); const ws=wb.Sheets[wb.SheetNames[0]]; ueIngest(XLSX.utils.sheet_to_json(ws,{header:1,defval:''})); }catch(err){ document.getElementById('ueBatchErr').textContent='读取失败：'+err.message; } }; reader.readAsArrayBuffer(f); }
+}
+function ueIngest(matrix){
+  if(!matrix||!matrix.length){ document.getElementById('ueBatchErr').textContent='未解析到数据'; return; }
+  const headers=matrix[0].map(h=>String(h==null?'':h).trim());
+  const isHeader=headers.some(h=>{const x=h.toLowerCase();return ['区域','站点','region','country','sku','尾程','lastmile','重量','长','宽','高','采购'].indexOf(x)>=0;});
+  const rows=isHeader?matrix.slice(1):matrix;
+  const iRegion=matchCol(headers,['区域','站点','region','country']);
+  const iSku=matchCol(headers,['sku','产品sku','sku编码']);
+  const iTail=matchCol(headers,['尾程','尾程usd','lastmile']);
+  const iW=matchCol(headers,['重量','weight','毛重']);
+  const iL=matchCol(headers,['长','length','包装长']);
+  const iWi=matchCol(headers,['宽','width','包装宽']);
+  const iH=matchCol(headers,['高','height','包装高']);
+  const iQ=matchCol(headers,['采购','采购成本','purchase']);
+  const curRegion=document.getElementById('ue_region').value;
+  if(iSku<0){ document.getElementById('ueBatchErr').textContent='未找到SKU列'; return; }
+  const lines=rows.map(r=>{
+    if(!r||r.every(c=>!String(c).trim())) return '';
+    const region=(iRegion>=0&&String(r[iRegion]||'').trim())?String(r[iRegion]||'').trim().toUpperCase():curRegion;
+    const sku=String(r[iSku]||'').trim();
+    const tail=iTail>=0?String(r[iTail]||'').trim():'';
+    const w=iW>=0?String(r[iW]||'').trim():'';
+    const L=iL>=0?String(r[iL]||'').trim():'';
+    const Wi=iWi>=0?String(r[iWi]||'').trim():'';
+    const H=iH>=0?String(r[iH]||'').trim():'';
+    const q=iQ>=0?String(r[iQ]||'').trim():'';
+    return [region,sku,tail,w,L,Wi,H,q].join(' ').trim();
+  }).filter(Boolean);
+  document.getElementById('ueBatchIn').value=lines.join('\n');
+  ueRunBatch();
+}
+ueBind();
 
 </script>
 </body>
