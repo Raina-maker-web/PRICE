@@ -372,6 +372,16 @@ DE HOGA-W00100"></textarea>
          <button class="btn sm ghost" onclick="ueLoadPreset()">加载</button>
        </div>
        <div id="uePresetMsg" class="note" style="margin-top:8px;font-size:13px">保存后会持久化在浏览器 localStorage，可跨会话保留；点击「加载」可一键复用某方案的全部参数。</div>
+     <!-- 商品库（SKU 自动带出 重量/长宽高/采购） -->
+     <div class="card">
+       <h2>④ 商品库 <span class="pill">SKU → 自动带出 重量/长宽高/采购</span></h2>
+       <div class="note">上传 <b>商品信息.xlsx</b>（表头需含：SKU、产品重量、包装长、包装宽、包装高、供应商报价 / 采购成本 RMB）。上传一次后会缓存到浏览器 localStorage，<b>下次打开自动恢复</b>。在主区 SKU 框输入 SKU 可自动带出对应字段。</div>
+       <div class="batchbar">
+         <input type="file" id="ueProdFile" accept=".xlsx,.xls" onchange="ueLoadProdFile(this)">
+         <button class="btn sm ghost" onclick="ueClearProdDB()">清空</button>
+         <span id="ueProdCount" style="font-size:12px;color:var(--muted);margin-left:auto;align-self:center"></span>
+       </div>
+       <div id="ueProdMsg" class="note" style="margin-top:8px;font-size:13px">尚未加载商品库</div>
      </div>
     </aside>
 
@@ -390,18 +400,6 @@ DE HOGA-W00100"></textarea>
        <textarea id="ueBatchIn" placeholder="UK HO-XK00712 9.89 12.5 117 49 15 164&#10;UK HO-U0170 25.51 25.5 176 35.5 14.5 238.58&#10;DE HO-C0349 25.89 36 112 67 21 353"></textarea>
        <div id="ueBatchTable" style="overflow-x:auto;margin-top:12px"></div>
        <div id="ueBatchErr" class="err"></div>
-     </div>
-
-     <!-- 商品库（SKU 自动带出 重量/长宽高/采购） -->
-     <div class="card">
-       <h2>商品库 <span class="pill">SKU → 自动带出 重量/长宽高/采购</span></h2>
-       <div class="note">上传 <b>商品信息.xlsx</b>（表头需含：SKU、产品重量、包装长、包装宽、包装高、供应商报价 / 采购成本 RMB），上传一次后浏览器会缓存（localStorage），下次打开自动恢复。<b>在下方 SKU 框输入 SKU 即可自动带出对应字段</b>。</div>
-       <div class="batchbar">
-         <input type="file" id="ueProdFile" accept=".xlsx,.xls" onchange="ueLoadProdFile(this)">
-         <button class="btn sm ghost" onclick="ueClearProdDB()">清空商品库</button>
-         <span id="ueProdCount" style="font-size:12px;color:var(--muted);margin-left:auto;align-self:center"></span>
-       </div>
-       <div id="ueProdMsg" class="note" style="margin-top:8px;font-size:13px">尚未加载商品库</div>
      </div>
 
      <!-- 单品核价 -->
@@ -16194,7 +16192,7 @@ function uePopulateTailSites(){
   const sel=document.getElementById('ueTailSite'); if(!sel) return;
   const cur=sel.value;
   const codes=Object.keys(UE_TAIL_DB).sort();
-  sel.innerHTML=codes.map(c=>'<option value="'+c+'">'+c+' · '+(UE_TAIL_NAMES[c]||c)+' · '+c+'站 '+(UE_TAIL_STATS[c]?UE_TAIL_STATS[c].n+'条':'')+'</option></').join('');
+  sel.innerHTML=codes.map(c=>'<option value="'+c+'">'+c+' · '+(UE_TAIL_NAMES[c]||c)+' · '+c+'站 '+(UE_TAIL_STATS[c]?UE_TAIL_STATS[c].n+'条':'')+'</option>').join('');
   if(cur && codes.includes(cur)) sel.value=cur;
   else { const def=document.getElementById('ue_region').value==='DE'?'DE':'GB'; if(codes.includes(def)) sel.value=def; }
 }
