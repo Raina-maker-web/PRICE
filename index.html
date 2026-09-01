@@ -388,16 +388,31 @@ DE HOGA-W00100"></textarea>
     <main class="main">
      <!-- 批量核价 -->
      <div class="card">
-       <h2>批量核价 · 英欧 <span class="pill">每行：区域 SKU 尾程USD 重量 长 宽 高 采购</span></h2>
-       <div class="note">每行：<b>[区域] SKU 尾程USD 重量KG 长cm 宽cm 高cm 采购RMB</b>（区域可选 UK/DE，默认当前面板区域），空格分隔；尾程USD 留空按 0 计。梯度售价取自上方「目标利润率档位」。可上传 .csv/.xlsx，表头需含 区域/站点、SKU、尾程USD、重量、长、宽、高、采购。</div>
+       <h2>批量核价 · 英欧 <span class="pill">支持 SKU 自动带出 + 尾程 KNN + 多种导出</span></h2>
+       <div class="note">每行：<b>[区域] SKU [尾程USD] [重量KG] [长cm] [宽cm] [高cm] [采购RMB]</b>。区域可选 UK/DE（默认当前面板）；SKU 命中已上传的商品库时，重量/长宽高/采购自动补齐；尾程USD 留空时按下方「尾程来源」决定（自动KNN 或 按 0 计）。梯度售价取自上方「目标利润率档位」。可上传 .csv/.xlsx，表头需含 区域/站点、SKU、尾程USD、重量、长、宽、高、采购。</div>
+       <div style="margin:6px 0; display:flex; gap:18px; flex-wrap:wrap; font-size:13px;">
+         <label><b>尾程来源：</b>
+           <input type="radio" name="ueBatchTailSrc" value="auto" checked> 自动 KNN（按区域 GB/DE + 重量/尺寸）
+         </label>
+         <label>
+           <input type="radio" name="ueBatchTailSrc" value="manual"> 手动输入（用每行的尾程USD，留空按 0）
+         </label>
+       </div>
        <div class="batchbar">
          <input type="file" id="ueBatchFile" accept=".xlsx,.xls,.csv" onchange="ueOnFile(this)">
          <button class="btn sm ghost" onclick="ueDownloadTemplate()">下载模板</button>
          <button class="btn sm ghost" onclick="ueLoadText()">从文本框载入</button>
          <button class="btn sm" onclick="ueRunBatch()">测算 →</button>
          <button class="btn sm ghost" onclick="ueExport()">导出CSV</button>
+         <label style="font-size:13px;display:inline-flex;align-items:center;gap:4px">导出内容：
+           <select id="ueBatchExport">
+             <option value="all" selected>利润梯度 + 尾程</option>
+             <option value="tail">仅尾程</option>
+             <option value="tier">仅利润梯度</option>
+           </select>
+         </label>
        </div>
-       <textarea id="ueBatchIn" placeholder="UK HO-XK00712 9.89 12.5 117 49 15 164&#10;UK HO-U0170 25.51 25.5 176 35.5 14.5 238.58&#10;DE HO-C0349 25.89 36 112 67 21 353"></textarea>
+       <textarea id="ueBatchIn" placeholder="UK HO-XK00712 9.89 12.5 117 49 15 164&#10;UK HO-U0170 25.5 176 35.5 14.5 238.58&#10;UK HO-C0349&#10;DE HO-L012BK"></textarea>
        <div id="ueBatchTable" style="overflow-x:auto;margin-top:12px"></div>
        <div id="ueBatchErr" class="err"></div>
      </div>
@@ -16502,36 +16517,80 @@ function ueParseLine(line){
   if(!toks.length) return null;
   let region=document.getElementById('ue_region').value, rest=toks;
   if(toks[0]==='UK'||toks[0]==='DE'){ region=toks[0]; rest=toks.slice(1); }
-  if(rest.length<7) return {err:true};
-  return {region, sku:rest[0], tail:rest[1]===''?0:(+rest[1]||0),
-          weight:+rest[2]||0, len:+rest[3]||0, wid:+rest[4]||0, hei:+rest[5]||0, purchase:+rest[6]||0};
+  const sku=(rest[0]||'').trim();
+  if(!sku) return {err:true};
+  const parseN=(s)=>(s!==undefined && s!=='' && !isNaN(+s))?+s:null;
+  // rest 可选顺序: [tail] [weight] [len] [wid] [hei] [purchase]
+  let tail=parseN(rest[1]);
+  let weight=parseN(rest[2]);
+  let len=parseN(rest[3]);
+  let wid=parseN(rest[4]);
+  let hei=parseN(rest[5]);
+  let purchase=parseN(rest[6]);
+  // SKU 自动从商品库带出缺失字段
+  const dbRow=UE_PROD_DB[sku]||null;
+  if(dbRow){
+    if(weight==null && dbRow.weight!=null) weight=dbRow.weight;
+    if(len==null && dbRow.len!=null) len=dbRow.len;
+    if(wid==null && dbRow.wid!=null) wid=dbRow.wid;
+    if(hei==null && dbRow.hei!=null) hei=dbRow.hei;
+    if(purchase==null && dbRow.price!=null) purchase=dbRow.price;
+  }
+  return {region, sku,
+    tail: tail==null?null:tail,
+    weight: weight==null?0:weight,
+    len: len==null?0:len,
+    wid: wid==null?0:wid,
+    hei: hei==null?0:hei,
+    purchase: purchase==null?0:purchase,
+    dbUsed: !!dbRow,
+    tailManual: tail!=null};
 }
 function ueRunBatch(){
   document.getElementById('ueBatchErr').textContent='';
   const text=document.getElementById('ueBatchIn').value;
   const lines=text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
-  if(!lines.length){ document.getElementById('ueBatchErr').textContent='请粘贴 区域 SKU 尾程 重量 长 宽 高 采购'; return; }
+  if(!lines.length){ document.getElementById('ueBatchErr').textContent='请粘贴至少一行数据（格式：区域 SKU [尾程USD] [重量] [长] [宽] [高] [采购]）'; return; }
   const margins=ueParseMargins();
-  ueBatchRows=[]; let errs=0;
-  lines.forEach(line=>{
+  const tailMode=(document.querySelector('input[name="ueBatchTailSrc"]:checked')||{}).value||'auto';
+  ueBatchRows=[]; const errs=[];
+  lines.forEach((line, idx)=>{
     const p=ueParseLine(line);
-    if(!p||p.err){ errs++; return; }
+    if(!p||p.err){ errs.push((idx+1)+': '+line); return; }
+    // 决定尾程值：用户填 → manual；否则按模式
+    let tail=0, tailSrc='manual';
+    if(p.tailManual){ tail=p.tail; tailSrc='manual'; }
+    else if(tailMode==='auto'){
+      const site=(p.region==='DE')?'DE':'GB';
+      if(p.weight>0 && p.len>0 && p.wid>0 && p.hei>0){
+        const res=ueEstimateTailKnn(site, p.weight, p.len, p.wid, p.hei, 5, 2, 2, 1);
+        if(!res.error){ tail=res.price; tailSrc='KNN('+site+')'; }
+        else tailSrc='KNN失败: '+res.error;
+      } else { tailSrc='缺尺寸'; }
+    }
     const r=ueRatesFor(p.region);
-    const res=ueComputeItem({lastmile:p.tail,weight:p.weight,purchase:p.purchase,len:p.len,wid:p.wid,hei:p.hei,method:document.getElementById('ue_method').value}, r);
-    ueBatchRows.push({region:p.region,cur:r.cur,sku:p.sku,tail:p.tail,weight:p.weight,volM3:res.volM3,firstleg:res.firstleg,
+    const res=ueComputeItem({lastmile:tail,weight:p.weight,purchase:p.purchase,len:p.len,wid:p.wid,hei:p.hei,method:document.getElementById('ue_method').value}, r);
+    ueBatchRows.push({region:p.region,cur:r.cur,sku:p.sku,tail,tailSrc,weight:p.weight,volM3:res.volM3,firstleg:res.firstleg,
+                      dbUsed:p.dbUsed,
                       margins:margins.map(md=>{ const row=res.rows.find(x=>x.md===md); return row?row.price:null; })});
   });
-  if(errs) document.getElementById('ueBatchErr').textContent='⚠ '+errs+' 行格式错误（需 区域 SKU 尾程 重量 长 宽 高 采购）';
+  let msg='';
+  if(errs.length) msg+='⚠ '+errs.length+' 行格式错误（需 SKU 字段）\n';
+  if(ueBatchRows.length){
+    const dbCount=ueBatchRows.filter(r=>r.dbUsed).length;
+    msg+='✅ 测算完成 '+ueBatchRows.length+' 行'+(dbCount?'（其中 '+dbCount+' 行从商品库自动带出）':'');
+  }
+  document.getElementById('ueBatchErr').textContent=msg;
   ueRenderBatch(margins);
 }
 function ueRenderBatch(margins){
   const t=document.getElementById('ueBatchTable');
   if(!ueBatchRows.length){ t.innerHTML='<div class="empty">粘贴数据后点「测算」</div>'; return; }
-  let html='<table><thead><tr><th>区域</th><th>SKU</th><th class="num">尾程USD</th><th class="num">重量KG</th><th class="num">体积m³</th><th class="num">头程RMB</th>';
+  let html='<table><thead><tr><th>区域</th><th>SKU</th><th class="num">尾程USD</th><th class="num">尾程来源</th><th class="num">尺寸来源</th><th class="num">重量KG</th><th class="num">体积m³</th><th class="num">头程RMB</th>';
   margins.forEach(m=>html+='<th class="num">'+m+'%售价(本地)</th>');
   html+='</tr></thead><tbody>';
   ueBatchRows.forEach(r=>{
-    html+='<tr><td>'+r.region+'</td><td>'+r.sku+'</td><td class="num">'+fmt(r.tail)+'</td><td class="num">'+fmt(r.weight)+'</td><td class="num">'+fmt(r.volM3,4)+'</td><td class="num">'+fmt(r.firstleg,1)+'</td>';
+    html+='<tr><td>'+r.region+'</td><td>'+r.sku+'</td><td class="num">'+fmt(r.tail)+'</td><td class="num">'+r.tailSrc+'</td><td class="num">'+(r.dbUsed?'DB带出':'手动')+'</td><td class="num">'+fmt(r.weight)+'</td><td class="num">'+fmt(r.volM3,4)+'</td><td class="num">'+fmt(r.firstleg,1)+'</td>';
     r.margins.forEach(pp=>html+='<td class="num">'+(pp==null?'—':fmt(pp))+'</td>');
     html+='</tr>';
   });
@@ -16542,12 +16601,25 @@ function ueExport(){
   if(!ueBatchRows.length) ueRunBatch();
   if(!ueBatchRows.length){ document.getElementById('ueBatchErr').textContent='无可导出数据'; return; }
   const margins=ueParseMargins();
-  const head=['区域','SKU','尾程USD','重量KG','体积m3','头程RMB'].concat(margins.map(m=>m+'%售价(本地)'));
-  const body=ueBatchRows.map(r=>[r.region,r.sku,r.tail,r.weight,r.volM3.toFixed(4),r.firstleg.toFixed(1)].concat(r.margins.map(pp=>pp==null?'':pp.toFixed(2))));
+  const mode=(document.getElementById('ueBatchExport')||{value:'all'}).value;
+  let head, body, suffix;
+  if(mode==='tail'){
+    head=['区域','SKU','尾程USD','尾程来源'];
+    body=ueBatchRows.map(r=>[r.region,r.sku,r.tail.toFixed(2),r.tailSrc]);
+    suffix='仅尾程';
+  } else if(mode==='tier'){
+    head=['区域','SKU'].concat(margins.map(m=>m+'%售价(本地)'));
+    body=ueBatchRows.map(r=>[r.region,r.sku].concat(r.margins.map(pp=>pp==null?'':pp.toFixed(2))));
+    suffix='仅利润梯度';
+  } else {
+    head=['区域','SKU','尾程USD','尾程来源','尺寸来源','重量KG','体积m3','头程RMB'].concat(margins.map(m=>m+'%售价(本地)'));
+    body=ueBatchRows.map(r=>[r.region,r.sku,r.tail.toFixed(2),r.tailSrc,r.dbUsed?'DB带出':'手动',r.weight,r.volM3.toFixed(4),r.firstleg.toFixed(1)].concat(r.margins.map(pp=>pp==null?'':pp.toFixed(2))));
+    suffix='完整';
+  }
   const csv=['\ufeff'+head.join(',')].concat(body.map(r=>r.join(','))).join('\n');
   const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
   const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
-  a.download='英欧批量核价_'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
+  a.download='英欧批量核价_'+suffix+'_'+new Date().toISOString().slice(0,10)+'.csv'; a.click();
 }
 function ueDownloadTemplate(){
   const head=['区域','SKU','尾程USD','重量KG','长cm','宽cm','高cm','采购RMB'];
