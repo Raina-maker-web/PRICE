@@ -377,6 +377,18 @@ DE HOGA-W00100"></textarea>
        <div id="ueBatchErr" class="err"></div>
      </div>
 
+     <!-- 商品库（SKU 自动带出 重量/长宽高/采购） -->
+     <div class="card">
+       <h2>商品库 <span class="pill">SKU → 自动带出 重量/长宽高/采购</span></h2>
+       <div class="note">上传 <b>商品信息.xlsx</b>（表头需含：SKU、产品重量、包装长、包装宽、包装高、供应商报价 / 采购成本 RMB），上传一次后浏览器会缓存（localStorage），下次打开自动恢复。<b>在下方 SKU 框输入 SKU 即可自动带出对应字段</b>。</div>
+       <div class="batchbar">
+         <input type="file" id="ueProdFile" accept=".xlsx,.xls" onchange="ueLoadProdFile(this)">
+         <button class="btn sm ghost" onclick="ueClearProdDB()">清空商品库</button>
+         <span id="ueProdCount" style="font-size:12px;color:var(--muted);margin-left:auto;align-self:center"></span>
+       </div>
+       <div id="ueProdMsg" class="note" style="margin-top:8px;font-size:13px">尚未加载商品库</div>
+     </div>
+
      <!-- 单品核价 -->
      <div class="card">
        <h2>② 单品核价 <span class="pill">实时计算</span></h2>
@@ -423,6 +435,24 @@ DE HOGA-W00100"></textarea>
          <div class="breakdown" id="ueLegacyBox" style="margin-top:8px"></div>
          <div class="note">毛利率 = 毛利(本地) ÷ 平台售价(本地)，对齐核价表「毛利率」列；美元申报价 = 平台售价(本地) ÷ Γ，对齐核价表「美元申报价格」列。</div>
        </details>
+     </div>
+
+     <!-- 尾程费用预估 (UK/EU) -->
+     <div class="card">
+       <h2>尾程费用预估 <span class="pill">自动带出上方「尾程 FFMF USD」</span></h2>
+       <div class="note">目前 <b>未配置 UK/EU 尾程历史库</b>（不像美加有 KNN 数据），先用 <b>按重量估算</b> 给出参考值：尾程USD = max(起步价, 重量 × 每公斤费率)。<b>请按承运商实际报价覆盖上方「尾程 FFMF USD」</b>。</div>
+       <div class="batchbar">
+         <div style="flex:1"><label>估算方式</label>
+           <select id="ueTailMode">
+             <option value="weight" selected>按重量估算（自动带出）</option>
+             <option value="manual">仅提示，不自动带出</option>
+           </select>
+         </div>
+         <div><label>每公斤费率 USD/kg</label><input id="ueTailRate" type="number" value="7" step="0.1"></div>
+         <div><label>起步价 USD</label><input id="ueTailMin" type="number" value="3" step="0.1"></div>
+         <button class="btn sm" onclick="ueEstimateTail()">预估单条尾程 →</button>
+       </div>
+       <div id="ueTailMsg" class="note" style="margin-top:8px;font-size:13px">点击「预估单条尾程」后显示计算明细。</div>
      </div>
 
      <!-- 公式说明 -->
@@ -16118,6 +16148,92 @@ const UE_METHOD={whole:['ue_r_whole','m3','40尺海运整柜（海外仓）'],
                  express:['ue_r_express','kg','快递'],
                  air2:['ue_r_air2','kg','空运（自用税号）'],
                  lcl:['ue_r_lcl','kg','海运散货（末程快递）']};
+/* ===== 商品库 (SKU 自动带出) ===== */
+let UE_PROD_DB={};  // SKU -> {weight,len,wid,hei,price}; loaded from 商品信息.xlsx or localStorage
+function ueLoadProdFile(input){
+  const file=input.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const data=new Uint8Array(e.target.result);
+      const wb=XLSX.read(data,{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{defval:null});
+      const norm=s=>String(s||'').trim().toLowerCase().replace(/\s+/g,'');
+      const findCol=(row,keys)=>{
+        const lower={};
+        for(const k of Object.keys(row)) lower[norm(k)]=row[k];
+        for(const t of keys){ const v=lower[norm(t)]; if(v!=null && v!=='') return v; }
+        return null;
+      };
+      let count=0; const db={};
+      for(const row of rows){
+        const sku=findCol(row,['SKU','sku']);
+        if(!sku) continue;
+        db[String(sku).trim()]={ weight:findCol(row,['产品重量','weight','净重']),
+          len:findCol(row,['包装长','length','长']),
+          wid:findCol(row,['包装宽','width','宽']),
+          hei:findCol(row,['包装高','height','高']),
+          price:findCol(row,['供应商报价','采购成本','采购成本 RMB','purchase','price']) };
+        count++;
+      }
+      localStorage.setItem('ue_prod_db_v1',JSON.stringify(db));
+      UE_PROD_DB=db;
+      document.getElementById('ueProdMsg').textContent='✅ 已加载 '+count+' 条商品（缓存于本机 localStorage）。在下方 SKU 框输入 SKU 会自动带出对应字段。';
+      document.getElementById('ueProdCount').textContent='当前：'+count+' 条 SKU';
+      input.value='';
+    }catch(err){
+      document.getElementById('ueProdMsg').textContent='❌ 解析失败：'+err.message;
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+function ueClearProdDB(){
+  localStorage.removeItem('ue_prod_db_v1');
+  UE_PROD_DB={};
+  document.getElementById('ueProdMsg').textContent='已清空商品库';
+  document.getElementById('ueProdCount').textContent='';
+}
+function ueLoadProdDBCached(){
+  try{
+    const cached=localStorage.getItem('ue_prod_db_v1');
+    if(cached){
+      UE_PROD_DB=JSON.parse(cached);
+      const count=Object.keys(UE_PROD_DB).length;
+      document.getElementById('ueProdMsg').textContent='✅ 已从本机缓存恢复 '+count+' 条商品';
+      document.getElementById('ueProdCount').textContent='当前：'+count+' 条 SKU';
+    }
+  }catch(e){
+    document.getElementById('ueProdMsg').textContent='商品库缓存读取失败，请重新上传';
+  }
+}
+function ueOnSkuChange(){
+  const sku=(document.getElementById('ue_sku').value||'').trim();
+  if(!sku || !UE_PROD_DB[sku]) return;
+  const p=UE_PROD_DB[sku];
+  if(p.weight!=null) document.getElementById('ue_weight').value=p.weight;
+  if(p.len!=null) document.getElementById('ue_len').value=p.len;
+  if(p.wid!=null) document.getElementById('ue_wid').value=p.wid;
+  if(p.hei!=null) document.getElementById('ue_hei').value=p.hei;
+  if(p.price!=null) document.getElementById('ue_purchase').value=p.price;
+  ueComputeSingle();
+}
+/* ===== 尾程费用预估 (UK/EU 临时方案：按重量估算) ===== */
+function ueEstimateTail(){
+  const mode=document.getElementById('ueTailMode').value;
+  const w=ueNum('ue_weight');
+  if(mode==='weight'){
+    const rate=ueNum('ueTailRate');
+    const min=ueNum('ueTailMin');
+    const raw=w*rate;
+    const tail=Math.max(min,raw);
+    document.getElementById('ue_lastmile').value=tail.toFixed(2);
+    document.getElementById('ueTailMsg').textContent=`按重量估算：${w}kg × $${rate}/kg = $${raw.toFixed(2)}，起步价 $${min}，最终带出 $${tail.toFixed(2)}（参考值，请按实际承运商报价覆盖）`;
+    ueComputeSingle();
+  }else{
+    document.getElementById('ueTailMsg').textContent='当前为「仅提示」模式，未自动带出「尾程 FFMF USD」。请手动填写实际报价。';
+  }
+}
 function ueRates(){
   const rg=document.getElementById('ue_region').value;
   return { gamma:ueNum('ue_gamma'), theta:ueNum('ue_theta'),
@@ -16248,6 +16364,11 @@ function ueBind(){
     const el=document.getElementById(id); if(!el) return;
     el.addEventListener('input',ueComputeSingle); el.addEventListener('change',ueComputeSingle);
   });
+  // SKU 自动带出 (change + blur)
+  const skuEl=document.getElementById('ue_sku');
+  if(skuEl){ skuEl.addEventListener('change',ueOnSkuChange); skuEl.addEventListener('blur',ueOnSkuChange); }
+  // 商品库缓存恢复
+  ueLoadProdDBCached();
   ueOnRegion();
   switchPanel('US');
 }
